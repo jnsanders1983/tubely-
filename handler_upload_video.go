@@ -81,6 +81,20 @@ func (cfg *apiConfig) handlerUploadVideo(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
+	aspectRatio, err := getVideoAspectRatio(tempFile.Name())
+	if err != nil {
+		respondWithError(w, http.StatusBadRequest, "Unable to determine video aspect ratio", err)
+		return
+	}
+
+	prefix := "other"
+	switch aspectRatio {
+	case "16:9":
+		prefix = "landscape"
+	case "9:16":
+		prefix = "portrait"
+	}
+
 	if _, err := tempFile.Seek(0, io.SeekStart); err != nil {
 		respondWithError(w, http.StatusInternalServerError, "Unable to rewind temporary video file", err)
 		return
@@ -91,7 +105,7 @@ func (cfg *apiConfig) handlerUploadVideo(w http.ResponseWriter, r *http.Request)
 		respondWithError(w, http.StatusInternalServerError, "Unable to generate video key", err)
 		return
 	}
-	key := hex.EncodeToString(randomBytes) + ".mp4"
+	key := prefix + "/" + hex.EncodeToString(randomBytes) + ".mp4"
 
 	// Upload the staged file, then save its URL.
 	_, err = cfg.s3Client.PutObject(r.Context(), &s3.PutObjectInput{
